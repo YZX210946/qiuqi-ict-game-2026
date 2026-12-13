@@ -259,8 +259,25 @@ export async function startServer(options = {}) {
       return;
     }
 
-    if (pathname === '/api/admin/stats' && request.method === 'GET') {
-      if (rateLimited(clientIp(request), 30)) {
+    if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
+      try {
+        const html = await readFile(new URL('./admin.html', import.meta.url), 'utf8');
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'X-Frame-Options': 'DENY',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end(html);
+      } catch {
+        response.writeHead(500);
+        response.end('admin page not found');
+      }
+      return;
+    }
+
+    if (pathname === '/api/admin/stats' && request.method === 'GET') {      if (rateLimited(clientIp(request), 30)) {
         sendJson(response, 429, { error: { message: '请求太频繁，请稍后再试。' } });
         return;
       }

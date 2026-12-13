@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>求其 · 作者看板</title>
+    <style>
+      :root {
+        --bg: #f7f4ee;
+        --surface: #fffdf9;
+        --ink: #2d2a25;
+        --soft: #6c655b;
+        --muted: #9e978b;
+        --line: rgba(45, 42, 37, 0.09);
+        --line-strong: rgba(45, 42, 37, 0.16);
+        --coral: #e08a72;
+        --coral-tint: #fae8e0;
+        --sage: #7d9b87;
+        --sage-tint: #e9f0e6;
+        --sky: #8faec6;
+        --sky-tint: #e8f0f4;
+        --shadow: 0 10px 30px rgba(138, 120, 96, 0.08);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+      .topbar {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 16px; flex-wrap: wrap; margin-bottom: 18px;
+      }
+      .brand h1 { margin: 0; font-size: 24px; letter-spacing: 0.4px; }
+      .brand p { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+      .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .toolbar select, .toolbar button {
+        height: 36px; border-radius: 999px; border: 1px solid var(--line-strong);
+        background: var(--surface); color: var(--ink); padding: 0 14px;
+        font-size: 12.5px; cursor: pointer;
+      }
+      .toolbar button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .toolbar button:disabled { opacity: 0.5; cursor: default; }
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: 20px; padding: 18px 20px; box-shadow: var(--shadow);
+      }
+      .gate { max-width: 460px; margin: 10vh auto 0; }
+      .gate h2 { margin: 0 0 8px; font-size: 20px; }
+      .gate p { margin: 0 0 14px; color: var(--soft); font-size: 13px; line-height: 1.7; }
+      .gate form { display: flex; gap: 8px; }
+      .gate input {
+        flex: 1; height: 42px; border-radius: 12px; border: 1px solid var(--line-strong);
+        background: var(--bg); padding: 0 12px; font-size: 13px; color: var(--ink);
+      }
+      .gate button {
+        height: 42px; padding: 0 18px; border-radius: 999px; border: 0;
+        background: var(--ink); color: var(--bg); font-size: 13px; cursor: pointer;
+      }
+      .gate .error { color: #a25b48; font-size: 12.5px; margin-top: 10px; min-height: 18px; }
+      .meta {
+        display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+        color: var(--muted); font-size: 11.5px; margin: 2px 2px 12px;
+      }
+      .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+      @media (max-width: 900px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+      @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+      .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 15px; }
+      .stat .value { font-size: 23px; font-weight: 650; letter-spacing: 0.2px; font-variant-numeric: tabular-nums; }
+      .stat .label { margin-top: 5px; font-size: 10.5px; letter-spacing: 1px; color: var(--muted); }
+      .section { margin-top: 14px; }
+      .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+      .section-head h2 { margin: 0; font-size: 15px; letter-spacing: 0.3px; }
+      .section-head span { color: var(--muted); font-size: 11px; }
+      .days { display: grid; gap: 8px; }
+      .day { display: grid; grid-template-columns: 58px 1fr 110px; gap: 10px; align-items: center; }
+      .day .date { color: var(--soft); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+      .day .track { height: 9px; border-radius: 5px; background: var(--bg); overflow: hidden; }
+      .day .fill { height: 100%; border-radius: 5px; background: var(--sage); }
+      .day .value { text-align: right; color: var(--soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+      th { color: var(--muted); font-weight: 500; font-size: 10.5px; letter-spacing: 0.6px; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      tbody tr:last-child td { border-bottom: 0; }
+      .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--sage-tint); color: var(--sage); font-size: 10.5px; }
+      .pill.warn { background: var(--coral-tint); color: var(--coral); }
+      .recent { display: grid; gap: 7px; }
+      .recent-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--soft); }
+      .recent-row b { color: var(--ink); font-weight: 550; }
+      .empty { color: var(--muted); font-size: 12.5px; padding: 14px 4px; }
+      .footer { margin-top: 22px; text-align: center; color: var(--muted); font-size: 10.5px; letter-spacing: 1px; }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section id="gate" class="card gate">
+        <h2>作者验证</h2>
+        <p>
+          输入 Render 环境变量 <code>ADMIN_TOKEN</code> 的值。Token 只保存在当前标签页，关闭后需要重新输入。
+        </p>
+        <form id="token-form">
+          <input id="token-input" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" />
+          <button type="submit">进入</button>
+        </form>
+        <div id="gate-error" class="error"></div>
+      </section>
+
+      <div id="dashboard" class="hidden">
+        <div class="topbar">
+          <div class="brand">
+            <h1>求其 · 作者看板</h1>
+            <p>只统计主动参与匿名共享的玩家；不展示任何玩家标识。</p>
+          </div>
+          <div class="toolbar">
+            <select id="days" aria-label="统计天数">
+              <option value="7">近 7 天</option>
+              <option value="14" selected>近 14 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+            </select>
+            <button id="refresh" class="primary" type="button">刷新</button>
+            <button id="logout" type="button">更换 token</button>
+          </div>
+        </div>
+
+        <div id="meta" class="meta"></div>
+        <div id="stats" class="stats"></div>
+
+        <section class="section card">
+          <div class="section-head">
+            <h2>每日活跃</h2>
+            <span id="days-label"></span>
+          </div>
+          <div id="daily" class="days"></div>
+        </section>
+
+        <section class="section card">
+          <div class="section-head">
+            <h2>各玩法表现</h2>
+            <span>通过率不含「无胜负」的颜色连对局</span>
+          </div>
+          <div style="overflow-x: auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>玩法</th>
+                  <th class="num">玩家</th>
+                  <th class="num">局数</th>
+                  <th class="num">通过率</th>
+                  <th class="num">平均用时</th>
+                  <th class="num">中位用时</th>
+                  <th class="num">最快通过</th>
+                </tr>
+              </thead>
+              <tbody id="games"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section card">
+          <div class="section-head">
+            <h2>最近活动</h2>
+            <span>最近 10 局，不含玩家标识</span>
+          </div>
+          <div id="recent" class="recent"></div>
+        </section>
+
+        <div class="footer">ICT 创新赛 · 求其 · 作者数据</div>
+      </div>
+    </main>
+
+    <script>
+      const TOKEN_KEY = 'qiuqi.admin.token';
+      const gate = document.getElementById('gate');
+      const dashboard = document.getElementById('dashboard');
+      const gateError = document.getElementById('gate-error');
+      const tokenInput = document.getElementById('token-input');
+      const tokenForm = document.getElementById('token-form');
+      const daysSelect = document.getElementById('days');
+      const refreshButton = document.getElementById('refresh');
+      const logoutButton = document.getElementById('logout');
+      let token = sessionStorage.getItem(TOKEN_KEY) || '';
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function fmtNumber(value) {
+        return new Intl.NumberFormat('zh-CN').format(Number(value) || 0);
+      }
+
+      function fmtDuration(ms) {
+        if (ms === null || ms === undefined) return '—';
+        const total = Math.max(0, Math.round(Number(ms) / 1000));
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return minutes > 0 ? `${minutes} 分 ${seconds} 秒` : `${seconds} 秒`;
+      }
+
+      function fmtPercent(rate) {
+        return rate === null || rate === undefined ? '—' : `${Math.round(rate * 100)}%`;
+      }
+
+      function fmtDateTime(at) {
+        if (!at) return '—';
+        return new Date(at).toLocaleString('zh-CN', {
+          timeZone: 'Asia/Shanghai',
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+
+      function showGate(message = '') {
+        dashboard.classList.add('hidden');
+        gate.classList.remove('hidden');
+        gateError.textContent = message;
+        tokenInput.focus();
+      }
+
+      function showDashboard() {
+        gate.classList.add('hidden');
+        dashboard.classList.remove('hidden');
+      }
+
+      async function load() {
+        if (!token) {
+          showGate();
+          return;
+        }
+        refreshButton.disabled = true;
+        try {
+          const days = daysSelect.value;
+          const response = await fetch(`/api/admin/stats?days=${days}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (response.status === 401) {
+            sessionStorage.removeItem(TOKEN_KEY);
+            token = '';
+            showGate('Token 不正确。');
+            return;
+          }
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.error?.message || `请求失败（${response.status}）`);
+          }
+          const data = await response.json();
+          render(data);
+          showDashboard();
+        } catch (error) {
+          gateError.textContent = error.message || '加载失败。';
+          if (!dashboard.classList.contains('hidden')) {
+            alert(error.message || '加载失败。');
+          } else {
+            showGate(error.message || '加载失败。');
+          }
+        } finally {
+          refreshButton.disabled = false;
+        }
+      }
+
+      function render(data) {
+        const totals = data.totals;
+        document.getElementById('meta').innerHTML =
+          `<span>数据截至 ${escapeHtml(fmtDateTime(totals.lastActivityAt))}</span>` +
+          `<span>统计范围：近 ${data.rangeDays} 天 · 时区 ${escapeHtml(data.timezone)}</span>`;
+
+        const cards = [
+          ['参与人数', fmtNumber(totals.players)],
+          ['总局数', fmtNumber(totals.rounds)],
+          ['总时长', fmtDuration(totals.totalMs)],
+          ['活跃天数', fmtNumber(totals.activeDays)],
+          ['回访玩家', fmtNumber(totals.returningPlayers)],
+          ['7 日新玩家', fmtNumber(totals.newPlayers7d)],
+        ];
+        document.getElementById('stats').innerHTML = cards
+          .map(
+            ([label, value]) =>
+              `<div class="stat"><div class="value">${escapeHtml(value)}</div><div class="label">${escapeHtml(label)}</div></div>`,
+          )
+          .join('');
+
+        const maxRounds = Math.max(1, ...data.daily.map((day) => day.rounds));
+        document.getElementById('days-label').textContent = `共 ${data.daily.length} 天`;
+        document.getElementById('daily').innerHTML =
+          data.daily
+            .map((day) => {
+              const width = Math.max(2, Math.round((day.rounds / maxRounds) * 100));
+              return `<div class="day">
+                <span class="date">${escapeHtml(day.date.slice(5))}</span>
+                <div class="track"><div class="fill" style="width:${width}%"></div></div>
+                <span class="value">${day.rounds} 局 · ${day.players} 人</span>
+              </div>`;
+            })
+            .join('') || '<div class="empty">还没有数据。</div>';
+
+        document.getElementById('games').innerHTML =
+          data.games
+            .map(
+              (game) => `<tr>
+                <td>${escapeHtml(game.title)}</td>
+                <td class="num">${fmtNumber(game.players)}</td>
+                <td class="num">${fmtNumber(game.plays)}</td>
+                <td class="num">${game.passRate === null ? '<span class="pill">—</span>' : `<span class="pill${game.passRate < 0.5 ? ' warn' : ''}">${fmtPercent(game.passRate)}</span>`}</td>
+                <td class="num">${fmtDuration(game.avgDurationMs)}</td>
+                <td class="num">${fmtDuration(game.medianDurationMs)}</td>
+                <td class="num">${fmtDuration(game.bestPassedMs)}</td>
+              </tr>`,
+            )
+            .join('') || '<tr><td colspan="7" class="empty">还没有游戏数据。</td></tr>';
+
+        const outcomeLabel = {
+          passed: '通过',
+          failed: '失败',
+          abandoned: '放弃',
+          ended: '结束',
+        };
+        document.getElementById('recent').innerHTML =
+          data.recent
+            .map(
+              (round) => `<div class="recent-row">
+                <span><b>${escapeHtml(round.title)}</b> · ${escapeHtml(outcomeLabel[round.outcome] || round.outcome)}</span>
+                <span>${escapeHtml(fmtDateTime(round.at))} · ${escapeHtml(fmtDuration(round.durationMs))}</span>
+              </div>`,
+            )
+            .join('') || '<div class="empty">还没有活动。</div>';
+      }
+
+      tokenForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        token = tokenInput.value.trim();
+        if (!token) {
+          gateError.textContent = '请输入 token。';
+          return;
+        }
+        sessionStorage.setItem(TOKEN_KEY, token);
+        load();
+      });
+
+      daysSelect.addEventListener('change', load);
+      refreshButton.addEventListener('click', load);
+      logoutButton.addEventListener('click', () => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        token = '';
+        tokenInput.value = '';
+        showGate();
+      });
+
+      if (token) load();
+      else showGate();
+    </script>
+  </body>
+</html>

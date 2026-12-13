@@ -286,9 +286,11 @@ node server/index.mjs
 
 ---
 
-## 作者统计接口
+## 作者统计接口与看板
 
-线上只读统计（JSON）：
+浏览器打开 **https://qiuqi.onrender.com/admin**，输入 `ADMIN_TOKEN` 即可查看总览、每日趋势、各玩法表现和最近活动；token 只保存在当前标签页的 sessionStorage。
+
+也可以直接调用 JSON 接口：
 
 ```bash
 curl -H "Authorization: Bearer $ADMIN_TOKEN" \
