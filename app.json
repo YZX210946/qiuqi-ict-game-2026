@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "求其",
+    "slug": "qiuqi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "qiuqi",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F4EE",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "允许「求其」访问相册，用来选择自己的拼图图片。"
+        }
+      ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F4EE"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.qiuqi.app",
+      "infoPlist": {
+        "UIUserInterfaceStyle": "Light"
+      }
+    },
+    "android": {
+      "package": "com.qiuqi.app",
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F7F4EE",
+        "monochromeImage": "./assets/adaptive-icon-mono.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

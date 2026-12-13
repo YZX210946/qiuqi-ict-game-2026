@@ -1,0 +1,46 @@
+{
+  "name": "qiuqi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "求其 —— 极简解压小游戏集",
+  "license": "UNLICENSED",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/puzzle.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/colorMatch.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/schulte.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/sudoku.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/nonogram.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/whackAMole.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/attentionBall.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/keyPath.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/valuePath.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/campaign.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/records.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/format.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/rounds.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/analysis.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/report.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/cohort.test.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/server.test.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/postgres.test.mjs",
+    "export:web": "expo export --platform web",
+    "serve:web": "node tools/serve_dist.mjs",
+    "serve:server": "node server/index.mjs",
+    "deploy:brewpage": "node tools/deploy_brewpage.mjs",
+    "assets": "python tools/generate_assets.py",
+    "build:apk": "eas build --platform android --profile preview",
+    "build:ios": "eas build --platform ios --profile preview"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.18",
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "expo": "~58.1.1",
+    "expo-audio": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-status-bar": "~58.0.5",
+    "pg": "^8.23.1",
+    "react": "19.3.0",
+    "react-dom": "^19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "~19.3.0",
+    "pg-mem": "^3.0.14",
+    "typescript": "~6.0.3"
+  }
+}
