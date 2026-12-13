@@ -7,7 +7,8 @@
 界面只保留必要的信息：低饱和暖米色、留白、圆角、轻微触感反馈，没有排行榜；
 颜色反应和打地鼠的限时只是轻量节奏，答错后也不会被催促着重来。
 
-在线体验（BrewPage 静态镜像，跨玩家数据需 Render 后端）：https://qiuqi-app-re9n9et011.brewpage.app/
+在线体验（Render）：https://qiuqi.onrender.com/
+旧静态镜像（BrewPage，不含跨玩家后端）：https://qiuqi-app-re9n9et011.brewpage.app/
 华为云 OBS 镜像：https://qiuqi-web-53f72a.obs-website.cn-southwest-2.myhuaweicloud.com/
 
 当前版本包含 9 个完整玩法，首页提供「随机关卡」和「选择游戏」两个入口，并为后续小游戏预留了完整的接入接口；另有基于本机游玩记录的「AI 分析」报告与每局即时点评。
@@ -257,7 +258,7 @@ npm run build:apk      # eas build -p android --profile preview
 
 ## 部署网页版（Render）
 
-仓库包含 `render.yaml`：一个 Node Web Service + Postgres，服务端同时托管 `dist/`、跨玩家 API 和 AI 代理。
+当前线上：**https://qiuqi.onrender.com/** 。仓库包含 `render.yaml`：一个 Node Web Service + Postgres，服务端同时托管 `dist/`、跨玩家 API 和 AI 代理。
 
 1. Render → **New → Blueprint** → 选择本仓库（会读取 `render.yaml`）；
 2. 在环境变量里填写 `DEEPSEEK_API_KEY`（AI 代理用，必填）；`DATABASE_URL` 由 Blueprint 自动关联；
@@ -273,11 +274,11 @@ $env:PORT='8096'; $env:DEEPSEEK_API_KEY='你的Key'
 node server/index.mjs
 ```
 
-没有 `DATABASE_URL` 时会使用 `server/.data/store.json` 本地文件；生产环境由 Render 注入 Postgres 连接串。Render 免费 Postgres 有到期时间，比赛演示够用，长期使用请升级或换库。
+没有 `DATABASE_URL` 时会使用 `server/.data/store.json` 本地文件；生产环境由 Render 注入 Postgres 连接串。Render 免费 Postgres 有到期时间（当前实例到 2027-01-12），比赛演示够用，长期使用请升级或换库。
 
 ### BrewPage 静态镜像（可选）
 
-`dist/` 仍可上传到 BrewPage/OBS，但跨玩家数据必须把构建时的 `EXPO_PUBLIC_API_BASE_URL` 指向 Render 的 `https://<service>.onrender.com/api`；否则只能玩单机、看本地报告。AI 在 Render 部署下走服务端代理；静态镜像仍可在「设置 → AI 分析」里填自己的 Key。
+`dist/` 仍可上传到 BrewPage/OBS，但跨玩家数据必须把构建时的 `EXPO_PUBLIC_API_BASE_URL` 指向 Render 的 `https://qiuqi.onrender.com/api`；否则只能玩单机、看本地报告。AI 在 Render 部署下走服务端代理；静态镜像仍可在「设置 → AI 分析」里填自己的 Key。
 
 > `release/brewpage-deploy.json` 里有 owner token，可以更新旧静态站点，注意不要公开转发。
 
