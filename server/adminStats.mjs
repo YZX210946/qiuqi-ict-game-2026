@@ -136,6 +136,11 @@ export function computeAdminStats({
   const gameStats = [...games.values()]
     .map((game) => {
       const decided = game.passed + game.failed + game.abandoned;
+      // 颜色反应这类以「连对结束」为主的玩法，没有真正的通过局时不显示 0%。
+      const passRate =
+        decided > 0 && !(game.ended > 0 && game.passed === 0)
+          ? game.passed / decided
+          : null;
       return {
         gameId: game.gameId,
         title: game.title,
@@ -145,7 +150,7 @@ export function computeAdminStats({
         failed: game.failed,
         abandoned: game.abandoned,
         ended: game.ended,
-        passRate: decided > 0 ? game.passed / decided : null,
+        passRate,
         avgDurationMs:
           game.durations.length > 0
             ? Math.round(game.durations.reduce((sum, value) => sum + value, 0) / game.durations.length)
