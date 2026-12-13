@@ -220,7 +220,7 @@ npx expo start
 
 ```bash
 npm run typecheck   # TypeScript 严格模式检查
-npm test            # 拼图 / 颜色 / 舒尔特 / 数独 / 数织 / 打地鼠 / 小球追踪 / 寻钥之路 / 得失之间 / 随机关卡 / 记录 / 计时 / 埋点 / 画像 / 报告 / 群体聚合 / 后端 API / Postgres 存储，共 100 项测试
+npm test            # 拼图 / 颜色 / 舒尔特 / 数独 / 数织 / 打地鼠 / 小球追踪 / 寻钥之路 / 得失之间 / 随机关卡 / 记录 / 计时 / 埋点 / 画像 / 报告 / 群体聚合 / 后端 API / Postgres 存储 / 作者统计，共 103 项测试
 ```
 
 ---
@@ -283,6 +283,22 @@ node server/index.mjs
 `dist/` 仍可上传到 BrewPage/OBS，但跨玩家数据必须把构建时的 `EXPO_PUBLIC_API_BASE_URL` 指向 Render 的 `https://qiuqi.onrender.com/api`；否则只能玩单机、看本地报告。AI 在 Render 部署下走服务端代理；静态镜像仍可在「设置 → AI 分析」里填自己的 Key。
 
 > `release/brewpage-deploy.json` 里有 owner token，可以更新旧静态站点，注意不要公开转发。
+
+---
+
+## 作者统计接口
+
+线上只读统计（JSON）：
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "https://qiuqi.onrender.com/api/admin/stats?days=14"
+```
+
+- `ADMIN_TOKEN` 只放在 Render 环境变量和本机 `.tmp/admin-token.txt`，不进 GitHub；
+- 未配置时返回 503，token 错误返回 401；
+- 返回 `totals`（参与人数、局数、总时长、活跃天数、回访人数、7 日新玩家、末次活动）、`daily`（近 N 天每天的人数/局数/新玩家）、`games`（各玩法人数、局数、通过率、平均/中位/最快用时）、`recent`（最近 10 局，不含玩家标识）；
+- 本机可用 `ADMIN_TOKEN=... node server/index.mjs` 启动后访问 `http://127.0.0.1:8096/api/admin/stats`。
 
 ---
 

@@ -212,5 +212,5 @@ test('联网资料会进入提示词，并要求按编号引用', () => {
   assert.match(messages[1].content, /Trends in Cognitive Sciences/);
   assert.match(messages[1].content, /doi\.org/);
   assert.match(messages[0].content, /不得编造论文/);
-  assert.match(messages[0].content, /\[1\]/);
+  assert.match(messages[0].content, /\[编号\]/);
 });

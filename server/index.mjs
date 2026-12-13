@@ -8,11 +8,13 @@
  *   PORT / DATABASE_URL / DEEPSEEK_API_KEY / AI_BASE_URL / AI_MODEL / DIST_DIR
  */
 import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { normalizeCohortSnapshot } from '../src/lib/cohort/snapshot.ts';
+import { computeAdminStats } from './adminStats.mjs';
 import { buildCohortOverview } from './cohort.mjs';
 import { fetchResearch } from './research.mjs';
 import { createStore, normalizePlayerId, normalizeRounds } from './store.mjs';
@@ -23,6 +25,7 @@ const upstreamBase = (process.env.AI_BASE_URL ?? 'https://api.deepseek.com/v1').
   '',
 );
 const apiKey = (process.env.DEEPSEEK_API_KEY ?? process.env.AI_API_KEY ?? '').trim();
+const adminToken = (process.env.ADMIN_TOKEN ?? '').trim();
 const model = (process.env.AI_MODEL ?? 'deepseek-chat').trim();
 const upstreamEndpoint = /\/chat\/completions$/i.test(upstreamBase)
   ? upstreamBase
@@ -97,6 +100,18 @@ function sendJson(response, status, payload) {
     ...CORS,
   });
   response.end(JSON.stringify(payload));
+}
+
+function authorizedAdmin(request) {
+  if (!adminToken) return false;
+  const authorization = String(request.headers.authorization ?? '');
+  const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  const custom = String(request.headers['x-admin-token'] ?? '').trim();
+  const supplied = bearer || custom;
+  if (!supplied) return false;
+  const left = Buffer.from(supplied);
+  const right = Buffer.from(adminToken);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 async function proxyAi(request, response) {
@@ -237,9 +252,37 @@ export async function startServer(options = {}) {
       sendJson(response, 200, {
         ok: true,
         aiConfigured: Boolean(apiKey),
+        adminConfigured: Boolean(adminToken),
         model,
         storage: process.env.DATABASE_URL ? 'postgres' : 'file',
       });
+      return;
+    }
+
+    if (pathname === '/api/admin/stats' && request.method === 'GET') {
+      if (rateLimited(clientIp(request), 30)) {
+        sendJson(response, 429, { error: { message: '请求太频繁，请稍后再试。' } });
+        return;
+      }
+      if (!adminToken) {
+        sendJson(response, 503, {
+          error: { message: '服务端还没有配置 ADMIN_TOKEN。' },
+        });
+        return;
+      }
+      if (!authorizedAdmin(request)) {
+        sendJson(response, 401, { error: { message: '需要作者 token。' } });
+        return;
+      }
+      const days = Number(url.searchParams.get('days') ?? 14);
+      try {
+        const dump = await store.dumpForStats();
+        const stats = computeAdminStats({ ...dump, days, now: Date.now() });
+        sendJson(response, 200, stats);
+      } catch (error) {
+        console.error('admin stats failed', error);
+        sendJson(response, 500, { error: { message: '统计失败' } });
+      }
       return;
     }
 

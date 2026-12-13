@@ -131,6 +131,17 @@ function createFileStore(file) {
       });
       return queue;
     },
+    async dumpForStats() {
+      await queue;
+      await load();
+      return {
+        players: Object.entries(data.players).map(([playerId, snapshot]) => ({
+          playerId,
+          snapshot,
+        })),
+        rounds: data.rounds.map((round) => ({ ...round })),
+      };
+    },
     async close() {
       await queue;
     },
@@ -242,6 +253,28 @@ async function createPostgresStore(connectionString, poolFactory) {
     async deletePlayer(playerId) {
       await query('DELETE FROM rounds WHERE player_id = $1', [playerId]);
       await query('DELETE FROM players WHERE player_id = $1', [playerId]);
+    },
+
+    async dumpForStats() {
+      const [players, rounds] = await Promise.all([
+        query('SELECT player_id, snapshot FROM players'),
+        query(
+          'SELECT player_id, game_id, at, duration_ms, outcome FROM rounds ORDER BY at',
+        ),
+      ]);
+      return {
+        players: players.rows.map((row) => ({
+          playerId: row.player_id,
+          snapshot: row.snapshot,
+        })),
+        rounds: rounds.rows.map((row) => ({
+          playerId: row.player_id,
+          gameId: row.game_id,
+          at: Number(row.at),
+          durationMs: Number(row.duration_ms),
+          outcome: row.outcome,
+        })),
+      };
     },
 
     async close() {
