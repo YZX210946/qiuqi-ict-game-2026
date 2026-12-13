@@ -224,9 +224,12 @@ export function buildComparisons(
     const hasSpecStats = cohort.games.some(
       (item) => item.gameId === game.gameId && item.spec !== null,
     );
+    const canLegacyFallback =
+      game.specs.length === 0 ||
+      (game.specs.length === 1 && game.specs[0].spec === '默认规格');
     if (
       !hasSpecStats &&
-      game.specs.length <= 1 &&
+      canLegacyFallback &&
       !comparisons.some((item) => item.gameId === game.gameId)
     ) {
       const legacy = cohort.games.find(
