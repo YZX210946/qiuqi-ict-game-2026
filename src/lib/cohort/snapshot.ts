@@ -7,10 +7,12 @@ import type {
   CohortGameSnapshot,
   CohortRecentRound,
   CohortSnapshot,
+  CohortSpecSnapshot,
 } from './types';
 
 export const MAX_RECENT_ROUNDS = 40;
 const MAX_GAMES = 12;
+const MAX_SPECS = 12;
 const MAX_DURATION_MS = 6 * 60 * 60 * 1000;
 const MAX_COUNT = 1_000_000;
 
@@ -75,6 +77,17 @@ export function buildCohortSnapshot(
     avgPassedMs: game.avgPassedMs,
     avgErrors: game.avgErrors,
     bestScore: game.bestScore,
+    specs: game.specs.slice(0, MAX_SPECS).map((spec) => ({
+      spec: spec.spec,
+      plays: spec.plays,
+      passed: spec.passed,
+      failed: spec.failed,
+      abandoned: spec.abandoned,
+      ended: spec.ended,
+      bestTimeMs: spec.bestTimeMs,
+      avgPassedMs: spec.avgPassedMs,
+      bestScore: spec.bestScore,
+    })),
   }));
 
   const recent: CohortRecentRound[] = rounds
@@ -87,6 +100,7 @@ export function buildCohortSnapshot(
       at: Math.floor(round.at / 3_600_000) * 3_600_000,
       durationMs: round.durationMs,
       outcome: round.outcome,
+      ...(round.spec ? { spec: round.spec } : {}),
       ...(round.score !== undefined ? { score: round.score } : {}),
       ...(round.errors !== undefined ? { errors: round.errors } : {}),
     }));
@@ -121,6 +135,34 @@ export function normalizeCohortSnapshot(value: unknown): CohortSnapshot | null {
       const abandoned = clampCount(game.abandoned);
       const ended = clampCount(game.ended);
       const plays = Math.max(clampCount(game.plays), passed + failed + abandoned + ended);
+      const specs: CohortSpecSnapshot[] = [];
+      if (Array.isArray(game.specs)) {
+        for (const item of game.specs) {
+          if (!item || typeof item !== 'object') continue;
+          const spec = item as Partial<CohortSpecSnapshot>;
+          const name = typeof spec.spec === 'string' ? spec.spec.trim().slice(0, 40) : '';
+          if (!name) continue;
+          const specPassed = clampCount(spec.passed);
+          const specFailed = clampCount(spec.failed);
+          const specAbandoned = clampCount(spec.abandoned);
+          const specEnded = clampCount(spec.ended);
+          specs.push({
+            spec: name,
+            plays: Math.max(
+              clampCount(spec.plays),
+              specPassed + specFailed + specAbandoned + specEnded,
+            ),
+            passed: specPassed,
+            failed: specFailed,
+            abandoned: specAbandoned,
+            ended: specEnded,
+            bestTimeMs: optDuration(spec.bestTimeMs),
+            avgPassedMs: optDuration(spec.avgPassedMs),
+            bestScore: finite(spec.bestScore) ?? null,
+          });
+          if (specs.length >= MAX_SPECS) break;
+        }
+      }
       games.push({
         gameId,
         plays,
@@ -132,6 +174,7 @@ export function normalizeCohortSnapshot(value: unknown): CohortSnapshot | null {
         avgPassedMs: optDuration(game.avgPassedMs),
         avgErrors: finite(game.avgErrors) ?? null,
         bestScore: finite(game.bestScore) ?? null,
+        ...(specs.length > 0 ? { specs } : {}),
       });
       if (games.length >= MAX_GAMES) break;
     }
@@ -152,11 +195,13 @@ export function normalizeCohortSnapshot(value: unknown): CohortSnapshot | null {
         : 'ended';
       const score = finite(round.score);
       const errors = finite(round.errors);
+      const spec = typeof round.spec === 'string' ? round.spec.trim().slice(0, 40) : '';
       recent.push({
         gameId,
         at,
         durationMs: clampDuration(round.durationMs),
         outcome,
+        ...(spec ? { spec } : {}),
         ...(score !== undefined ? { score } : {}),
         ...(errors !== undefined ? { errors: clampCount(errors) } : {}),
       });

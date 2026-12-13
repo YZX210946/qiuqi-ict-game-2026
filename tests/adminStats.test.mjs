@@ -58,8 +58,31 @@ test('作者统计给出每日趋势与各玩法通过率', () => {
   assert.equal(color.passRate, null);
 });
 
-test('空数据也返回完整的零值结构', () => {
-  const stats = computeAdminStats({ players: [], rounds: [], days: 3, now });
+test('作者统计按规格拆分，3×3 与 5×5 不混算', () => {
+  const stats = computeAdminStats({
+    players: [{ playerId: 'p1' }],
+    rounds: [
+      { playerId: 'p1', gameId: 'sliding-puzzle', spec: '3×3', at: day2, durationMs: 20_000, outcome: 'passed' },
+      { playerId: 'p1', gameId: 'sliding-puzzle', spec: '5×5', at: day2 + 10_000, durationMs: 60_000, outcome: 'passed' },
+      { playerId: 'p1', gameId: 'sliding-puzzle', spec: '5×5', at: day2 + 20_000, durationMs: 70_000, outcome: 'failed' },
+    ],
+    days: 7,
+    now,
+  });
+  const game = stats.games.find((item) => item.gameId === 'sliding-puzzle');
+  assert.ok(game);
+  assert.equal(game.specs.length, 2);
+  const small = game.specs.find((spec) => spec.spec === '3×3');
+  const large = game.specs.find((spec) => spec.spec === '5×5');
+  assert.ok(small);
+  assert.ok(large);
+  assert.equal(small.bestPassedMs, 20_000);
+  assert.equal(small.passRate, 1);
+  assert.equal(large.bestPassedMs, 60_000);
+  assert.equal(large.passRate, 0.5);
+});
+
+test('空数据也返回完整的零值结构', () => {  const stats = computeAdminStats({ players: [], rounds: [], days: 3, now });
   assert.equal(stats.totals.players, 0);
   assert.equal(stats.totals.rounds, 0);
   assert.equal(stats.totals.lastActivityAt, null);

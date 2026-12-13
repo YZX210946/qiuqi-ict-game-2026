@@ -154,12 +154,35 @@
                   <th class="num">玩家</th>
                   <th class="num">局数</th>
                   <th class="num">通过率</th>
-                  <th class="num">平均用时</th>
+                  <th class="num">主指标平均</th>
+                  <th class="num">主指标最好</th>
                   <th class="num">中位用时</th>
-                  <th class="num">最快通过</th>
                 </tr>
               </thead>
               <tbody id="games"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section card">
+          <div class="section-head">
+            <h2>规格明细</h2>
+            <span>3×3 / 4×4 / 5×5、4×4–8×8 分开统计</span>
+          </div>
+          <div style="overflow-x: auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>玩法</th>
+                  <th>规格</th>
+                  <th class="num">玩家</th>
+                  <th class="num">局数</th>
+                  <th class="num">通过率</th>
+                  <th class="num">平均用时</th>
+                  <th class="num">最快通过</th>
+                </tr>
+              </thead>
+              <tbody id="specs"></tbody>
             </table>
           </div>
         </section>
@@ -211,6 +234,10 @@
 
       function fmtPercent(rate) {
         return rate === null || rate === undefined ? '—' : `${Math.round(rate * 100)}%`;
+      }
+
+      function fmtScore(value, label) {
+        return value === null || value === undefined ? '—' : `${fmtNumber(value)} ${label}`;
       }
 
       function fmtDateTime(at) {
@@ -309,18 +336,41 @@
 
         document.getElementById('games').innerHTML =
           data.games
-            .map(
-              (game) => `<tr>
+            .map((game) => {
+              const time = game.metricKind === 'time';
+              const average = time
+                ? fmtDuration(game.avgPassedMs ?? game.avgDurationMs)
+                : fmtScore(game.avgScore, game.metricLabel);
+              const best = time
+                ? fmtDuration(game.bestPassedMs)
+                : fmtScore(game.bestScore, game.metricLabel);
+              return `<tr>
                 <td>${escapeHtml(game.title)}</td>
                 <td class="num">${fmtNumber(game.players)}</td>
                 <td class="num">${fmtNumber(game.plays)}</td>
                 <td class="num">${game.passRate === null ? '<span class="pill">—</span>' : `<span class="pill${game.passRate < 0.5 ? ' warn' : ''}">${fmtPercent(game.passRate)}</span>`}</td>
-                <td class="num">${fmtDuration(game.avgDurationMs)}</td>
+                <td class="num">${escapeHtml(average)}</td>
+                <td class="num">${escapeHtml(best)}</td>
                 <td class="num">${fmtDuration(game.medianDurationMs)}</td>
-                <td class="num">${fmtDuration(game.bestPassedMs)}</td>
-              </tr>`,
-            )
+              </tr>`;
+            })
             .join('') || '<tr><td colspan="7" class="empty">还没有游戏数据。</td></tr>';
+
+        const specRows = data.games.flatMap((game) =>
+          (game.specs || []).map((spec) => ({ game, spec })),
+        );
+        document.getElementById('specs').innerHTML =
+          specRows
+            .map(({ game, spec }) => `<tr>
+              <td>${escapeHtml(game.title)}</td>
+              <td>${escapeHtml(spec.spec)}</td>
+              <td class="num">${fmtNumber(spec.players)}</td>
+              <td class="num">${fmtNumber(spec.plays)}</td>
+              <td class="num">${spec.passRate === null ? '<span class="pill">—</span>' : `<span class="pill${spec.passRate < 0.5 ? ' warn' : ''}">${fmtPercent(spec.passRate)}</span>`}</td>
+              <td class="num">${fmtDuration(spec.avgDurationMs)}</td>
+              <td class="num">${fmtDuration(spec.bestPassedMs)}</td>
+            </tr>`)
+            .join('') || '<tr><td colspan="7" class="empty">还没有规格数据。</td></tr>';
 
         const outcomeLabel = {
           passed: '通过',
@@ -332,7 +382,7 @@
           data.recent
             .map(
               (round) => `<div class="recent-row">
-                <span><b>${escapeHtml(round.title)}</b> · ${escapeHtml(outcomeLabel[round.outcome] || round.outcome)}</span>
+                <span><b>${escapeHtml(round.title)}</b>${round.spec ? ` · ${escapeHtml(round.spec)}` : ''} · ${escapeHtml(outcomeLabel[round.outcome] || round.outcome)}</span>
                 <span>${escapeHtml(fmtDateTime(round.at))} · ${escapeHtml(fmtDuration(round.durationMs))}</span>
               </div>`,
             )

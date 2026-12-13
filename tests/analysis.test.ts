@@ -73,8 +73,28 @@ test('汇总总场次、活跃天数与总时长', () => {
   assert.equal(profile.categories[0].plays, 4);
 });
 
-test('每个游戏的通过率、用时与最佳成绩', () => {
-  const profile = buildPlayerProfile(sample, naming);
+test('同一玩法的不同规格分开统计', () => {
+  const specRounds = [
+    round({ spec: '3×3', durationMs: 20_000, outcome: 'passed' }),
+    round({ spec: '3×3', durationMs: 25_000, outcome: 'passed' }),
+    round({ spec: '5×5', durationMs: 60_000, outcome: 'passed' }),
+    round({ spec: '5×5', durationMs: 70_000, outcome: 'failed' }),
+  ];
+  const profile = buildPlayerProfile(specRounds, naming);
+  const game = profile.games[0];
+  assert.equal(game.specs.length, 2);
+  const small = game.specs.find((spec) => spec.spec === '3×3');
+  const large = game.specs.find((spec) => spec.spec === '5×5');
+  assert.ok(small);
+  assert.ok(large);
+  assert.equal(small.plays, 2);
+  assert.equal(small.bestTimeMs, 20_000);
+  assert.equal(large.plays, 2);
+  assert.equal(large.passRate, 0.5);
+  assert.equal(game.bestTimeMs, 20_000);
+});
+
+test('每个游戏的通过率、用时与最佳成绩', () => {  const profile = buildPlayerProfile(sample, naming);
   const schulte = profile.games.find((game) => game.gameId === 'schulte');
   assert.ok(schulte);
   assert.equal(schulte.plays, 4);

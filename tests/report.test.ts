@@ -167,6 +167,7 @@ const cohort: CohortSummary = {
   games: [
     {
       title: '舒尔特',
+      spec: '25 数字 · 方形',
       players: 4,
       medianPassRate: 0.65,
       medianBestTimeMs: 42_000,
@@ -196,8 +197,15 @@ test('群体样本不足时不会硬写对比', () => {
   assert.equal(report.highlights.some((item) => item.includes('超过 78%')), false);
 });
 
-test('联网资料会进入提示词，并要求按编号引用', () => {
+test('规格会被拆进提示词，禁止跨规格比较', () => {
   const profile = buildPlayerProfile(rounds, naming);
+  const messages = buildReportMessages(profile, cohort);
+  assert.match(messages[1].content, /规格明细/);
+  assert.match(messages[1].content, /3×3|4×4|默认规格/);
+  assert.match(messages[0].content, /不能把不同规格/);
+});
+
+test('联网资料会进入提示词，并要求按编号引用', () => {  const profile = buildPlayerProfile(rounds, naming);
   const messages = buildReportMessages(profile, cohort, [
     {
       title: 'Attention training and attention state training',

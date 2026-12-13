@@ -2,6 +2,18 @@
 
 import type { RoundOutcome } from '../rounds';
 
+export interface CohortSpecSnapshot {
+  spec: string;
+  plays: number;
+  passed: number;
+  failed: number;
+  abandoned: number;
+  ended: number;
+  bestTimeMs: number | null;
+  avgPassedMs: number | null;
+  bestScore: number | null;
+}
+
 export interface CohortGameSnapshot {
   gameId: string;
   plays: number;
@@ -13,6 +25,8 @@ export interface CohortGameSnapshot {
   avgPassedMs: number | null;
   avgErrors: number | null;
   bestScore: number | null;
+  /** 新客户端按规格拆分；旧快照没有这一项。 */
+  specs?: CohortSpecSnapshot[];
 }
 
 export interface CohortRecentRound {
@@ -20,6 +34,7 @@ export interface CohortRecentRound {
   at: number;
   durationMs: number;
   outcome: RoundOutcome;
+  spec?: string;
   score?: number;
   errors?: number;
 }
@@ -49,6 +64,8 @@ export interface CohortPlayer {
 export interface CohortGameStats {
   gameId: string;
   title: string;
+  /** 具体规格；旧快照没有拆分时为 null。 */
+  spec: string | null;
   players: number;
   plays: number;
   /** 每位玩家一个通过率，用于中位数和百分位。 */
@@ -72,6 +89,8 @@ export type ComparisonMetric = 'time' | 'passRate' | 'score';
 export interface PlayerComparison {
   gameId: string;
   title: string;
+  /** 比较所针对的规格。 */
+  spec?: string;
   metric: ComparisonMetric;
   metricLabel: string;
   /** 自己的指标值。 */
@@ -91,6 +110,7 @@ export interface CohortSummary {
   comparisons: PlayerComparison[];
   games: {
     title: string;
+    spec: string | null;
     players: number;
     medianPassRate: number | null;
     medianBestTimeMs: number | null;
@@ -101,6 +121,7 @@ export interface CohortSummary {
 export interface CohortGameOverview {
   gameId: string;
   title: string;
+  spec: string | null;
   players: number;
   plays: number;
   medianPassRate: number | null;

@@ -21,12 +21,18 @@ function median(values: readonly number[]): number | null {
 }
 
 interface GameBucket {
+  gameId: string;
+  spec: string | null;
   passRates: number[];
   bestTimes: number[];
   scores: number[];
   playsList: number[];
   players: number;
   plays: number;
+}
+
+function bucketKey(gameId: string, spec: string | null): string {
+  return `${gameId}::${spec ?? ''}`;
 }
 
 export function aggregateCohort(players: readonly CohortPlayer[]): CohortStats {
@@ -45,34 +51,56 @@ export function aggregateCohort(players: readonly CohortPlayer[]): CohortStats {
 
     for (const game of snapshot.games) {
       if (!gameCatalogExists(game.gameId)) continue;
-      let bucket = buckets.get(game.gameId);
-      if (!bucket) {
-        bucket = {
-          passRates: [],
-          bestTimes: [],
-          scores: [],
-          playsList: [],
-          players: 0,
-          plays: 0,
-        };
-        buckets.set(game.gameId, bucket);
+      const specs =
+        Array.isArray(game.specs) && game.specs.length > 0
+          ? game.specs
+          : [
+              {
+                spec: null,
+                plays: game.plays,
+                passed: game.passed,
+                failed: game.failed,
+                abandoned: game.abandoned,
+                ended: game.ended,
+                bestTimeMs: game.bestTimeMs,
+                avgPassedMs: game.avgPassedMs,
+                bestScore: game.bestScore,
+              },
+            ];
+      for (const spec of specs) {
+        const key = bucketKey(game.gameId, spec.spec);
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = {
+            gameId: game.gameId,
+            spec: spec.spec,
+            passRates: [],
+            bestTimes: [],
+            scores: [],
+            playsList: [],
+            players: 0,
+            plays: 0,
+          };
+          buckets.set(key, bucket);
+        }
+        bucket.plays += spec.plays;
+        bucket.playsList.push(spec.plays);
+        if (spec.plays > 0) bucket.players += 1;
+        const decided = spec.passed + spec.failed + spec.abandoned;
+        if (decided > 0) bucket.passRates.push(spec.passed / decided);
+        if (spec.bestTimeMs !== null && spec.bestTimeMs > 0) {
+          bucket.bestTimes.push(spec.bestTimeMs);
+        }
+        if (spec.bestScore !== null) bucket.scores.push(spec.bestScore);
       }
-      bucket.plays += game.plays;
-      bucket.playsList.push(game.plays);
-      if (game.plays > 0) bucket.players += 1;
-      const decided = game.passed + game.failed + game.abandoned;
-      if (decided > 0) bucket.passRates.push(game.passed / decided);
-      if (game.bestTimeMs !== null && game.bestTimeMs > 0) {
-        bucket.bestTimes.push(game.bestTimeMs);
-      }
-      if (game.bestScore !== null) bucket.scores.push(game.bestScore);
     }
   }
 
   const games: CohortGameStats[] = [...buckets.entries()]
-    .map(([gameId, bucket]) => ({
-      gameId,
-      title: gameTitle(gameId),
+    .map(([, bucket]) => ({
+      gameId: bucket.gameId,
+      title: gameTitle(bucket.gameId),
+      spec: bucket.spec,
       players: bucket.players,
       plays: bucket.plays,
       passRates: bucket.passRates,
@@ -82,7 +110,13 @@ export function aggregateCohort(players: readonly CohortPlayer[]): CohortStats {
       medianBestTimeMs: median(bucket.bestTimes),
       medianPlays: median(bucket.playsList),
     }))
-    .sort((a, b) => b.players - a.players || b.plays - a.plays);
+    .sort(
+      (a, b) =>
+        b.players - a.players ||
+        b.plays - a.plays ||
+        a.title.localeCompare(b.title) ||
+        (a.spec ?? '').localeCompare(b.spec ?? ''),
+    );
 
   return {
     players: activePlayers,
@@ -124,49 +158,120 @@ export function buildComparisons(
   const comparisons: PlayerComparison[] = [];
 
   for (const game of profile.games) {
-    const stats = cohort.games.find((item) => item.gameId === game.gameId);
-    if (!stats) continue;
+    const specs =
+      game.specs.length > 0
+        ? game.specs
+        : [
+            {
+              spec: null as string | null,
+              bestTimeMs: game.bestTimeMs,
+              passRate: game.passRate,
+              bestScore: game.bestScore,
+              avgScore: game.avgScore,
+            },
+          ];
 
-    let metric: ComparisonMetric;
-    let value: number | null = null;
-    let better: 'higher' | 'lower' = 'higher';
-    let metricLabel = game.metricLabel;
+    for (const spec of specs) {
+      const stats = cohort.games.find(
+        (item) => item.gameId === game.gameId && item.spec === spec.spec,
+      );
+      if (!stats) continue;
 
-    if (game.metricKind === 'time') {
-      metric = 'time';
-      value = game.bestTimeMs;
-      better = 'lower';
-      metricLabel = '用时';
-    } else if (game.passRate !== null) {
-      metric = 'passRate';
-      value = game.passRate;
-      metricLabel = '通过率';
-    } else {
-      metric = 'score';
-      value = game.bestScore ?? game.avgScore;
-      better = 'higher';
+      let metric: ComparisonMetric;
+      let value: number | null = null;
+      let better: 'higher' | 'lower' = 'higher';
+      let metricLabel = game.metricLabel;
+
+      if (game.metricKind === 'time') {
+        metric = 'time';
+        value = spec.bestTimeMs;
+        better = 'lower';
+        metricLabel = '用时';
+      } else if (spec.passRate !== null) {
+        metric = 'passRate';
+        value = spec.passRate;
+        metricLabel = '通过率';
+      } else {
+        metric = 'score';
+        value = spec.bestScore ?? spec.avgScore;
+        better = 'higher';
+      }
+
+      if (value === null || !Number.isFinite(value)) continue;
+
+      const samples =
+        metric === 'time'
+          ? stats.bestTimes
+          : metric === 'passRate'
+            ? stats.passRates
+            : stats.scores;
+      if (samples.length < minSample) continue;
+
+      comparisons.push({
+        gameId: game.gameId,
+        title: game.title,
+        ...(spec.spec ? { spec: spec.spec } : {}),
+        metric,
+        metricLabel,
+        value,
+        percentile: percentileOf(value, samples, better),
+        sample: samples.length,
+        better,
+      });
     }
 
-    if (value === null || !Number.isFinite(value)) continue;
-
-    const samples =
-      metric === 'time'
-        ? stats.bestTimes
-        : metric === 'passRate'
-          ? stats.passRates
-          : stats.scores;
-    if (samples.length < minSample) continue;
-
-    comparisons.push({
-      gameId: game.gameId,
-      title: game.title,
-      metric,
-      metricLabel,
-      value,
-      percentile: percentileOf(value, samples, better),
-      sample: samples.length,
-      better,
-    });
+    // 旧快照没有规格拆分时，退回玩法级对比；新快照有规格时绝不混算。
+    const hasSpecStats = cohort.games.some(
+      (item) => item.gameId === game.gameId && item.spec !== null,
+    );
+    if (
+      !hasSpecStats &&
+      game.specs.length <= 1 &&
+      !comparisons.some((item) => item.gameId === game.gameId)
+    ) {
+      const legacy = cohort.games.find(
+        (item) => item.gameId === game.gameId && item.spec === null,
+      );
+      if (legacy) {
+        let metric: ComparisonMetric;
+        let value: number | null = null;
+        let better: 'higher' | 'lower' = 'higher';
+        let metricLabel = game.metricLabel;
+        if (game.metricKind === 'time') {
+          metric = 'time';
+          value = game.bestTimeMs;
+          better = 'lower';
+          metricLabel = '用时';
+        } else if (game.passRate !== null) {
+          metric = 'passRate';
+          value = game.passRate;
+          metricLabel = '通过率';
+        } else {
+          metric = 'score';
+          value = game.bestScore ?? game.avgScore;
+        }
+        if (value !== null && Number.isFinite(value)) {
+          const samples =
+            metric === 'time'
+              ? legacy.bestTimes
+              : metric === 'passRate'
+                ? legacy.passRates
+                : legacy.scores;
+          if (samples.length >= minSample) {
+            comparisons.push({
+              gameId: game.gameId,
+              title: game.title,
+              metric,
+              metricLabel,
+              value,
+              percentile: percentileOf(value, samples, better),
+              sample: samples.length,
+              better,
+            });
+          }
+        }
+      }
+    }
   }
 
   return comparisons.sort(
@@ -184,6 +289,7 @@ export function summarizeCohort(
     comparisons: comparisons.slice(0, 4),
     games: stats.games.slice(0, 5).map((game) => ({
       title: game.title,
+      spec: game.spec,
       players: game.players,
       medianPassRate: game.medianPassRate,
       medianBestTimeMs: game.medianBestTimeMs,

@@ -1,6 +1,11 @@
 /** 作者专用统计：从 players / rounds 的导出数据计算运营指标。纯函数，方便测试。 */
 
-import { gameTitle } from '../src/games/catalog.ts';
+import {
+  gameMetricKind,
+  gameMetricLabel,
+  gameSpecLabel,
+  gameTitle,
+} from '../src/games/catalog.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TIME_ZONE = 'Asia/Shanghai';
@@ -31,6 +36,11 @@ function percentile(values, ratio) {
   return sorted[index];
 }
 
+function average(values) {
+  if (values.length === 0) return null;
+  return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+}
+
 function normalizeRound(value) {
   const playerId = String(value.playerId ?? value.player_id ?? '');
   const gameId = String(value.gameId ?? value.game_id ?? '');
@@ -39,12 +49,88 @@ function normalizeRound(value) {
   const outcome = ['passed', 'failed', 'abandoned', 'ended'].includes(value.outcome)
     ? value.outcome
     : 'ended';
+  const rawScore = value.score;
+  const rawErrors = value.errors;
+  const rawCombo = value.maxCombo ?? value.max_combo;
+  const score = rawScore === null || rawScore === undefined ? null : Number(rawScore);
+  const errors = rawErrors === null || rawErrors === undefined ? null : Number(rawErrors);
+  const maxCombo = rawCombo === null || rawCombo === undefined ? null : Number(rawCombo);
   return {
     playerId,
     gameId,
     at,
     durationMs: Math.max(0, Number(value.durationMs ?? value.duration_ms) || 0),
     outcome,
+    spec: String(value.spec ?? '').trim() || '默认规格',
+    score: Number.isFinite(score) ? score : null,
+    errors: Number.isFinite(errors) ? errors : null,
+    maxCombo: Number.isFinite(maxCombo) ? maxCombo : null,
+  };
+}
+
+function createBucket() {
+  return {
+    plays: 0,
+    passed: 0,
+    failed: 0,
+    abandoned: 0,
+    ended: 0,
+    players: new Set(),
+    durations: [],
+    passedDurations: [],
+    scores: [],
+    errors: [],
+    combos: [],
+  };
+}
+
+function addToBucket(bucket, round) {
+  bucket.plays += 1;
+  bucket.players.add(round.playerId);
+  bucket.durations.push(round.durationMs);
+  if (round.score !== null) bucket.scores.push(round.score);
+  if (round.errors !== null) bucket.errors.push(round.errors);
+  if (round.maxCombo !== null) bucket.combos.push(round.maxCombo);
+  if (round.outcome === 'passed') {
+    bucket.passed += 1;
+    bucket.passedDurations.push(round.durationMs);
+  } else if (round.outcome === 'failed') {
+    bucket.failed += 1;
+  } else if (round.outcome === 'abandoned') {
+    bucket.abandoned += 1;
+  } else {
+    bucket.ended += 1;
+  }
+}
+
+function finalizeBucket(bucket) {
+  const decided = bucket.passed + bucket.failed + bucket.abandoned;
+  const passRate =
+    decided > 0 && !(bucket.ended > 0 && bucket.passed === 0)
+      ? bucket.passed / decided
+      : null;
+  return {
+    players: bucket.players.size,
+    plays: bucket.plays,
+    passed: bucket.passed,
+    failed: bucket.failed,
+    abandoned: bucket.abandoned,
+    ended: bucket.ended,
+    passRate,
+    avgDurationMs:
+      bucket.durations.length > 0
+        ? Math.round(
+            bucket.durations.reduce((sum, value) => sum + value, 0) / bucket.durations.length,
+          )
+        : null,
+    medianDurationMs: median(bucket.durations),
+    bestPassedMs:
+      bucket.passedDurations.length > 0 ? Math.min(...bucket.passedDurations) : null,
+    avgScore: average(bucket.scores),
+    bestScore: bucket.scores.length > 0 ? Math.max(...bucket.scores) : null,
+    avgErrors: average(bucket.errors),
+    avgCombo: average(bucket.combos),
+    bestCombo: bucket.combos.length > 0 ? Math.max(...bucket.combos) : null,
   };
 }
 
@@ -56,7 +142,9 @@ export function computeAdminStats({
 } = {}) {
   const recentDays = Math.max(1, Math.min(90, Math.floor(days) || 14));
   const normalized = rounds.map(normalizeRound).filter(Boolean).sort((a, b) => a.at - b.at);
-  const playerIds = new Set(players.map((player) => String(player.playerId ?? player.player_id ?? '')));
+  const playerIds = new Set(
+    players.map((player) => String(player.playerId ?? player.player_id ?? '')),
+  );
   for (const round of normalized) playerIds.add(round.playerId);
 
   const roundsByPlayer = new Map();
@@ -91,30 +179,18 @@ export function computeAdminStats({
       games.set(round.gameId, {
         gameId: round.gameId,
         title: gameTitle(round.gameId),
-        plays: 0,
-        passed: 0,
-        failed: 0,
-        abandoned: 0,
-        ended: 0,
-        players: new Set(),
-        durations: [],
-        passedDurations: [],
+        metricKind: gameMetricKind(round.gameId),
+        metricLabel: gameMetricLabel(round.gameId),
+        specLabel: gameSpecLabel(round.gameId),
+        bucket: createBucket(),
+        specs: new Map(),
       });
     }
     const game = games.get(round.gameId);
-    game.plays += 1;
-    game.players.add(round.playerId);
-    game.durations.push(round.durationMs);
-    if (round.outcome === 'passed') {
-      game.passed += 1;
-      game.passedDurations.push(round.durationMs);
-    } else if (round.outcome === 'failed') {
-      game.failed += 1;
-    } else if (round.outcome === 'abandoned') {
-      game.abandoned += 1;
-    } else {
-      game.ended += 1;
-    }
+    addToBucket(game.bucket, round);
+
+    if (!game.specs.has(round.spec)) game.specs.set(round.spec, createBucket());
+    addToBucket(game.specs.get(round.spec), round);
   }
 
   for (const [playerId, at] of firstAtByPlayer) {
@@ -135,29 +211,17 @@ export function computeAdminStats({
 
   const gameStats = [...games.values()]
     .map((game) => {
-      const decided = game.passed + game.failed + game.abandoned;
-      // 颜色反应这类以「连对结束」为主的玩法，没有真正的通过局时不显示 0%。
-      const passRate =
-        decided > 0 && !(game.ended > 0 && game.passed === 0)
-          ? game.passed / decided
-          : null;
+      const summary = finalizeBucket(game.bucket);
       return {
         gameId: game.gameId,
         title: game.title,
-        players: game.players.size,
-        plays: game.plays,
-        passed: game.passed,
-        failed: game.failed,
-        abandoned: game.abandoned,
-        ended: game.ended,
-        passRate,
-        avgDurationMs:
-          game.durations.length > 0
-            ? Math.round(game.durations.reduce((sum, value) => sum + value, 0) / game.durations.length)
-            : null,
-        medianDurationMs: median(game.durations),
-        bestPassedMs:
-          game.passedDurations.length > 0 ? Math.min(...game.passedDurations) : null,
+        metricKind: game.metricKind,
+        metricLabel: game.metricLabel,
+        specLabel: game.specLabel,
+        ...summary,
+        specs: [...game.specs.entries()]
+          .map(([spec, bucket]) => ({ spec, ...finalizeBucket(bucket) }))
+          .sort((a, b) => b.plays - a.plays || a.spec.localeCompare(b.spec)),
       };
     })
     .sort((a, b) => b.plays - a.plays || b.players - a.players);
@@ -190,9 +254,11 @@ export function computeAdminStats({
       .map((round) => ({
         gameId: round.gameId,
         title: gameTitle(round.gameId),
+        spec: round.spec,
         at: round.at,
         outcome: round.outcome,
         durationMs: round.durationMs,
+        score: round.score,
       })),
   };
 }

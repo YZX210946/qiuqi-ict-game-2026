@@ -259,7 +259,7 @@ async function createPostgresStore(connectionString, poolFactory) {
       const [players, rounds] = await Promise.all([
         query('SELECT player_id, snapshot FROM players'),
         query(
-          'SELECT player_id, game_id, at, duration_ms, outcome FROM rounds ORDER BY at',
+          'SELECT player_id, game_id, at, duration_ms, outcome, spec, score, errors, max_combo FROM rounds ORDER BY at',
         ),
       ]);
       return {
@@ -273,6 +273,10 @@ async function createPostgresStore(connectionString, poolFactory) {
           at: Number(row.at),
           durationMs: Number(row.duration_ms),
           outcome: row.outcome,
+          spec: row.spec,
+          score: row.score,
+          errors: row.errors,
+          maxCombo: row.max_combo,
         })),
       };
     },

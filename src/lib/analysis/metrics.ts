@@ -14,6 +14,8 @@ export interface GameStats {
   metricKind: MetricKind;
   /** 主要成绩的称呼，例如「连对」「用时」。 */
   metricLabel: string;
+  /** 规格维度的称呼，例如「盘面」「棋盘 · 模式」。 */
+  specLabel: string;
   plays: number;
   passed: number;
   failed: number;
@@ -37,6 +39,28 @@ export interface GameStats {
   bestCombo: number | null;
   lastPlayedAt: number | null;
   /** 最近 5 局与之前 5 局的对比。 */
+  trend: Trend;
+  /** 同一玩法下按规格拆分；3×3 与 5×5、4×4 与 8×8 不混算。 */
+  specs: SpecStats[];
+}
+
+export interface SpecStats {
+  spec: string;
+  plays: number;
+  passed: number;
+  failed: number;
+  abandoned: number;
+  ended: number;
+  passRate: number | null;
+  avgMs: number;
+  avgPassedMs: number | null;
+  bestTimeMs: number | null;
+  avgScore: number | null;
+  bestScore: number | null;
+  avgErrors: number | null;
+  avgCombo: number | null;
+  bestCombo: number | null;
+  lastPlayedAt: number | null;
   trend: Trend;
 }
 
@@ -73,6 +97,7 @@ export interface ProfileNaming {
   categoryOf: (gameId: string) => string;
   metricKindOf: (gameId: string) => MetricKind;
   metricLabelOf: (gameId: string) => string;
+  specLabelOf?: (gameId: string) => string;
 }
 
 function average(values: readonly number[]): number | null {
@@ -123,6 +148,50 @@ function trendOf(rounds: readonly RoundRecord[]): Trend {
   return 'steady';
 }
 
+function buildSpecStats(spec: string, rounds: readonly RoundRecord[]): SpecStats {
+  const passed = rounds.filter((round) => round.outcome === 'passed');
+  const failed = rounds.filter((round) => round.outcome === 'failed');
+  const abandoned = rounds.filter((round) => round.outcome === 'abandoned');
+  const ended = rounds.filter((round) => round.outcome === 'ended');
+  const durations = rounds.map((round) => round.durationMs).filter((duration) => duration > 0);
+  const passedDurations = passed
+    .map((round) => round.durationMs)
+    .filter((duration) => duration > 0);
+  const scores = rounds
+    .map((round) => round.score)
+    .filter((score): score is number => score !== undefined);
+  const errors = rounds
+    .map((round) => round.errors)
+    .filter((error): error is number => error !== undefined);
+  const combos = rounds
+    .map((round) => round.maxCombo)
+    .filter((combo): combo is number => combo !== undefined);
+  const lastPlayedAt = rounds.reduce<number | null>(
+    (latest, round) => (latest === null || round.at > latest ? round.at : latest),
+    null,
+  );
+
+  return {
+    spec,
+    plays: rounds.length,
+    passed: passed.length,
+    failed: failed.length,
+    abandoned: abandoned.length,
+    ended: ended.length,
+    passRate: passRateOf(rounds),
+    avgMs: average(durations) ?? 0,
+    avgPassedMs: average(passedDurations),
+    bestTimeMs: passedDurations.length > 0 ? Math.min(...passedDurations) : null,
+    avgScore: average(scores),
+    bestScore: scores.length > 0 ? Math.max(...scores) : null,
+    avgErrors: average(errors),
+    avgCombo: average(combos),
+    bestCombo: combos.length > 0 ? Math.max(...combos) : null,
+    lastPlayedAt,
+    trend: trendOf(rounds),
+  };
+}
+
 function buildGameStats(
   gameId: string,
   rounds: readonly RoundRecord[],
@@ -132,6 +201,13 @@ function buildGameStats(
   const failed = rounds.filter((round) => round.outcome === 'failed');
   const abandoned = rounds.filter((round) => round.outcome === 'abandoned');
   const ended = rounds.filter((round) => round.outcome === 'ended');
+  const bySpec = new Map<string, RoundRecord[]>();
+  for (const round of rounds) {
+    const spec = round.spec?.trim() || '默认规格';
+    const list = bySpec.get(spec);
+    if (list) list.push(round);
+    else bySpec.set(spec, [round]);
+  }
 
   const durations = rounds
     .map((round) => round.durationMs)
@@ -160,6 +236,7 @@ function buildGameStats(
     category: naming.categoryOf(gameId),
     metricKind: naming.metricKindOf(gameId),
     metricLabel: naming.metricLabelOf(gameId),
+    specLabel: naming.specLabelOf?.(gameId) ?? '规格',
     plays: rounds.length,
     passed: passed.length,
     failed: failed.length,
@@ -177,6 +254,9 @@ function buildGameStats(
     bestCombo: combos.length > 0 ? Math.max(...combos) : null,
     lastPlayedAt,
     trend: trendOf(rounds),
+    specs: [...bySpec.entries()]
+      .map(([spec, list]) => buildSpecStats(spec, list))
+      .sort((a, b) => b.plays - a.plays || a.spec.localeCompare(b.spec)),
   };
 }
 

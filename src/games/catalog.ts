@@ -148,3 +148,20 @@ export function gameMetricKind(id: string): GameMetricKind {
 export function gameMetricLabel(id: string): string {
   return CATALOG_BY_ID.get(id)?.metricLabel ?? '成绩';
 }
+
+const SPEC_LABELS: Record<string, string> = {
+  'color-match': '题目节奏',
+  'sliding-puzzle': '棋盘 · 模式',
+  schulte: '数字量 · 形状',
+  sudoku: '盘面',
+  nonogram: '网格',
+  'whack-a-mole': '时长 · 洞数',
+  'attention-ball': '小球数',
+  'key-path': '地图 · 钥匙',
+  'value-path': '盘面',
+};
+
+/** 规格维度的中文称呼，例如「盘面」「棋盘 · 模式」。 */
+export function gameSpecLabel(id: string): string {
+  return SPEC_LABELS[id] ?? '规格';
+}

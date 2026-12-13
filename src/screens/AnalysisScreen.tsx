@@ -11,7 +11,14 @@ import {
 
 import { Header } from '../components/Header';
 import { Screen } from '../components/Screen';
-import { GAME_CATALOG, gameCategory, gameMetricKind, gameMetricLabel, gameTitle } from '../games/catalog';
+import {
+  GAME_CATALOG,
+  gameCategory,
+  gameMetricKind,
+  gameMetricLabel,
+  gameSpecLabel,
+  gameTitle,
+} from '../games/catalog';
 import { buildPlayerProfile, type PlayerProfile } from '../lib/analysis/metrics';
 import {
   buildLocalReport,
@@ -43,6 +50,7 @@ const NAMING = {
   categoryOf: gameCategory,
   metricKindOf: gameMetricKind,
   metricLabelOf: gameMetricLabel,
+  specLabelOf: gameSpecLabel,
 };
 
 function percent(rate: number | null): string {
@@ -92,7 +100,15 @@ function GameRow({
           {game.bestTimeMs !== null && game.metricKind === 'time'
             ? ` · 最快 ${formatSeconds(game.bestTimeMs)}`
             : ''}
+          {game.bestScore !== null && game.metricKind !== 'time'
+            ? ` · 最好 ${Math.round(game.bestScore * 10) / 10} ${game.metricLabel}`
+            : ''}
         </Text>
+        {game.specs.length > 0 ? (
+          <Text style={styles.gameSpecs}>
+            {game.specLabel}：{game.specs.slice(0, 4).map((spec) => `${spec.spec} ${spec.plays} 局`).join(' · ')}
+          </Text>
+        ) : null}
         {rate !== null ? (
           <View style={styles.track}>
             <View style={[styles.trackFill, { width: `${Math.round(rate * 100)}%` }]} />
@@ -278,13 +294,16 @@ function CohortPanel({
               </Text>
             ) : comparisons.length === 0 ? (
               <Text style={styles.aiPlaceholder}>
-                已参与，但每个玩法的样本还不够（至少 3 位其他玩家）。
+                已参与，但每个玩法/规格的样本还不够（至少 3 位其他玩家）。
               </Text>
             ) : (
               comparisons.slice(0, 4).map((item) => (
-                <View key={item.gameId} style={styles.cohortRow}>
+                <View key={`${item.gameId}-${item.spec ?? 'all'}`} style={styles.cohortRow}>
                   <View style={styles.cohortRowHead}>
-                    <Text style={styles.cohortGame}>{item.title}</Text>
+                    <Text style={styles.cohortGame}>
+                      {item.title}
+                      {item.spec ? ` · ${item.spec}` : ''}
+                    </Text>
                     <Text style={styles.cohortMetric}>{item.metricLabel}</Text>
                     <Text
                       style={[
@@ -435,6 +454,7 @@ export function AnalysisScreen() {
             comparisons: overview.comparisons,
             games: overview.games.map((game) => ({
               title: game.title,
+              spec: game.spec,
               players: game.players,
               medianPassRate: game.medianPassRate,
               medianBestTimeMs: game.medianBestTimeMs,
@@ -857,6 +877,12 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 0.2,
     color: colors.inkSoft,
+  },
+  gameSpecs: {
+    marginTop: 4,
+    fontSize: 9.5,
+    lineHeight: 14,
+    color: colors.inkMuted,
   },
   track: {
     marginTop: 7,

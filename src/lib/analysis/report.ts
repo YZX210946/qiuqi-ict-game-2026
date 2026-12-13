@@ -19,6 +19,7 @@ export const REPORT_SYSTEM_PROMPT = [
   'highlights 尽量引用具体数字；suggestions 要具体到玩法和规格，例如「数独先玩 4×4」。',
   '如果输入里有「群体参考」，可以温和地做横向对比，但必须说明样本量；样本少于 3 人时不要下结论；不做排名，也不要用「差」「菜」这类评价。',
   '如果输入里有「权威资料」，在 highlights 或 suggestions 中至少用一次 [编号] 引用，且只能引用这些资料；如果资料与结论无关，就不要硬引；不得编造论文、作者、年份或链接；资料和个人数据不一致时，要说明研究样本与个人情况的差异；不做医学诊断。',
+  '同一玩法可能有多个规格（例如华容道 3×3 / 4×4 / 5×5，数独 4×4–8×8）：必须按规格分别分析，不能把不同规格的最快用时、通过率或得分混在一起比较；优先使用「规格明细」，建议里要写清具体规格。',
   '如果数据太少，就直接说明数据不足，不要硬编结论。',
 ].join('\n');
 
@@ -71,14 +72,40 @@ export function profileToPromptData(
       放弃: game.abandoned,
       通过率: percent(game.passRate),
       近期趋势: TREND_LABEL[game.trend],
+      规格维度: game.specLabel,
     };
-    if (game.avgPassedMs !== null) entry.平均通关用时秒 = round1(game.avgPassedMs / 1000);
-    if (game.bestTimeMs !== null) entry.最快用时秒 = round1(game.bestTimeMs / 1000);
+    entry.规格明细 = game.specs.slice(0, 6).map((spec) => {
+      const detail: Record<string, unknown> = {
+        规格: spec.spec,
+        场次: spec.plays,
+        通过: spec.passed,
+        失败: spec.failed,
+        放弃: spec.abandoned,
+        通过率: percent(spec.passRate),
+        趋势: TREND_LABEL[spec.trend],
+      };
+      if (spec.avgPassedMs !== null) detail.平均通关用时秒 = round1(spec.avgPassedMs / 1000);
+      if (spec.bestTimeMs !== null) detail.最快用时秒 = round1(spec.bestTimeMs / 1000);
+      if (spec.avgScore !== null && game.metricKind !== 'time') {
+        detail[`平均${game.metricLabel}`] = round1(spec.avgScore);
+      }
+      if (spec.bestScore !== null && game.metricKind !== 'time') {
+        detail[`最好${game.metricLabel}`] = round1(spec.bestScore);
+      }
+      if (spec.avgErrors !== null) detail.平均错误 = round1(spec.avgErrors);
+      if (spec.avgCombo !== null) detail.平均连击 = round1(spec.avgCombo);
+      if (spec.bestCombo !== null) detail.最好连击 = spec.bestCombo;
+      return detail;
+    });
+    if (game.avgPassedMs !== null) {
+      entry.全规格平均通关用时秒 = round1(game.avgPassedMs / 1000);
+    }
+    if (game.bestTimeMs !== null) entry.全规格最快用时秒 = round1(game.bestTimeMs / 1000);
     if (game.avgScore !== null && game.metricKind !== 'time') {
-      entry[`平均${game.metricLabel}`] = round1(game.avgScore);
+      entry[`全规格平均${game.metricLabel}`] = round1(game.avgScore);
     }
     if (game.bestScore !== null && game.metricKind !== 'time') {
-      entry[`最好${game.metricLabel}`] = round1(game.bestScore);
+      entry[`全规格最好${game.metricLabel}`] = round1(game.bestScore);
     }
     if (game.avgErrors !== null) entry.平均错误 = round1(game.avgErrors);
     if (game.avgCombo !== null) entry.平均连击 = round1(game.avgCombo);
@@ -111,10 +138,10 @@ export function profileToPromptData(
       说明: '这些是玩家主动参与匿名共享后的汇总，不代表全体用户。',
       你的位置: cohort.comparisons.map(
         (item) =>
-          `${item.title}：超过 ${item.percentile}% 的其他玩家（样本 ${item.sample} 人）`,
+          `${item.title}${item.spec ? ` · ${item.spec}` : ''}：超过 ${item.percentile}% 的其他玩家（样本 ${item.sample} 人）`,
       ),
       各玩法中位数: cohort.games.map((game) => ({
-        名称: game.title,
+        名称: `${game.title}${game.spec ? ` · ${game.spec}` : ''}`,
         玩家数: game.players,
         通过率中位数: percent(game.medianPassRate),
         最快用时中位数秒:
@@ -228,11 +255,16 @@ export function parseReportContent(
 
 function bestTimeHighlight(profile: PlayerProfile): string | null {
   const timed = profile.games
-    .filter((game) => game.metricKind === 'time' && game.bestTimeMs !== null)
-    .sort((a, b) => (a.bestTimeMs ?? 0) - (b.bestTimeMs ?? 0));
+    .filter((game) => game.metricKind === 'time')
+    .flatMap((game) =>
+      game.specs
+        .filter((spec) => spec.bestTimeMs !== null)
+        .map((spec) => ({ game, spec })),
+    )
+    .sort((a, b) => (a.spec.bestTimeMs ?? 0) - (b.spec.bestTimeMs ?? 0));
   const fastest = timed[0];
-  if (!fastest || fastest.bestTimeMs === null) return null;
-  return `${fastest.title}最快 ${formatSeconds(fastest.bestTimeMs)}。`;
+  if (!fastest || fastest.spec.bestTimeMs === null) return null;
+  return `${fastest.game.title}（${fastest.spec.spec}）最快 ${formatSeconds(fastest.spec.bestTimeMs)}。`;
 }
 
 /** 不联网也能给出的报告，保证任何环境下都有内容可看。 */
