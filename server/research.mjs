@@ -20,7 +20,7 @@ const PLAN_BY_GAME = {
   },
   schulte: {
     label: 'Schulte table and attention training',
-    wiki: 'Schulte_table',
+    wiki: 'Attention',
     query: 'TITLE_ABS:"Schulte table"',
     must: ['schulte'],
     fallback: { query: 'TITLE_ABS:"attention training"', must: ['attention', 'training'] },
