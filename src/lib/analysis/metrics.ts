@@ -153,17 +153,19 @@ function buildSpecStats(spec: string, rounds: readonly RoundRecord[]): SpecStats
   const failed = rounds.filter((round) => round.outcome === 'failed');
   const abandoned = rounds.filter((round) => round.outcome === 'abandoned');
   const ended = rounds.filter((round) => round.outcome === 'ended');
-  const durations = rounds.map((round) => round.durationMs).filter((duration) => duration > 0);
+  // 放弃局保留在通过率和场次里，但不参与平均用时/得分/错误/连击，避免长时间挂机拉偏均值。
+  const valid = rounds.filter((round) => round.outcome !== 'abandoned');
+  const durations = valid.map((round) => round.durationMs).filter((duration) => duration > 0);
   const passedDurations = passed
     .map((round) => round.durationMs)
     .filter((duration) => duration > 0);
-  const scores = rounds
+  const scores = valid
     .map((round) => round.score)
     .filter((score): score is number => score !== undefined);
-  const errors = rounds
+  const errors = valid
     .map((round) => round.errors)
     .filter((error): error is number => error !== undefined);
-  const combos = rounds
+  const combos = valid
     .map((round) => round.maxCombo)
     .filter((combo): combo is number => combo !== undefined);
   const lastPlayedAt = rounds.reduce<number | null>(
@@ -212,16 +214,23 @@ function buildGameStats(
   const durations = rounds
     .map((round) => round.durationMs)
     .filter((duration) => duration > 0);
+  const validDurations = rounds
+    .filter((round) => round.outcome !== 'abandoned')
+    .map((round) => round.durationMs)
+    .filter((duration) => duration > 0);
   const passedDurations = passed
     .map((round) => round.durationMs)
     .filter((duration) => duration > 0);
   const scores = rounds
+    .filter((round) => round.outcome !== 'abandoned')
     .map((round) => round.score)
     .filter((score): score is number => score !== undefined);
   const errors = rounds
+    .filter((round) => round.outcome !== 'abandoned')
     .map((round) => round.errors)
     .filter((error): error is number => error !== undefined);
   const combos = rounds
+    .filter((round) => round.outcome !== 'abandoned')
     .map((round) => round.maxCombo)
     .filter((combo): combo is number => combo !== undefined);
 
@@ -244,7 +253,7 @@ function buildGameStats(
     ended: ended.length,
     passRate: passRateOf(rounds),
     totalMs: durations.reduce((sum, duration) => sum + duration, 0),
-    avgMs: average(durations) ?? 0,
+    avgMs: average(validDurations) ?? 0,
     avgPassedMs: average(passedDurations),
     bestTimeMs: passedDurations.length > 0 ? Math.min(...passedDurations) : null,
     avgScore: average(scores),

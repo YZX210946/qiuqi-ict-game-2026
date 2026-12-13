@@ -87,10 +87,13 @@ function createBucket() {
 function addToBucket(bucket, round) {
   bucket.plays += 1;
   bucket.players.add(round.playerId);
-  bucket.durations.push(round.durationMs);
-  if (round.score !== null) bucket.scores.push(round.score);
-  if (round.errors !== null) bucket.errors.push(round.errors);
-  if (round.maxCombo !== null) bucket.combos.push(round.maxCombo);
+  // 放弃局只计入场次和通过率分母，不参与平均用时/得分/错误/连击。
+  if (round.outcome !== 'abandoned') {
+    bucket.durations.push(round.durationMs);
+    if (round.score !== null) bucket.scores.push(round.score);
+    if (round.errors !== null) bucket.errors.push(round.errors);
+    if (round.maxCombo !== null) bucket.combos.push(round.maxCombo);
+  }
   if (round.outcome === 'passed') {
     bucket.passed += 1;
     bucket.passedDurations.push(round.durationMs);

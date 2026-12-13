@@ -82,6 +82,27 @@ test('作者统计按规格拆分，3×3 与 5×5 不混算', () => {
   assert.equal(large.passRate, 0.5);
 });
 
+test('放弃局不参与作者统计的平均指标', () => {
+  const stats = computeAdminStats({
+    players: [{ playerId: 'p1' }],
+    rounds: [
+      { playerId: 'p1', gameId: 'schulte', spec: '25 数字 · 方格', at: day2, durationMs: 10_000, outcome: 'passed', score: 100, errors: 1 },
+      { playerId: 'p1', gameId: 'schulte', spec: '25 数字 · 方格', at: day2 + 10_000, durationMs: 30_000, outcome: 'failed', score: 80, errors: 2 },
+      { playerId: 'p1', gameId: 'schulte', spec: '25 数字 · 方格', at: day2 + 20_000, durationMs: 100_000, outcome: 'abandoned', score: 200, errors: 99 },
+    ],
+    days: 7,
+    now,
+  });
+  const game = stats.games[0];
+  assert.equal(game.avgDurationMs, 20_000);
+  assert.equal(game.medianDurationMs, 20_000);
+  assert.equal(game.avgScore, 90);
+  assert.equal(game.bestScore, 100);
+  assert.equal(game.avgErrors, 1.5);
+  assert.equal(game.passRate, 1 / 3);
+  assert.equal(game.specs[0].avgDurationMs, 20_000);
+});
+
 test('空数据也返回完整的零值结构', () => {  const stats = computeAdminStats({ players: [], rounds: [], days: 3, now });
   assert.equal(stats.totals.players, 0);
   assert.equal(stats.totals.rounds, 0);

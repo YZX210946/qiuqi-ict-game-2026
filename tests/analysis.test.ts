@@ -115,6 +115,23 @@ test('每个游戏的通过率、用时与最佳成绩', () => {  const profile 
   assert.equal(sudoku.abandoned, 1);
 });
 
+test('放弃局不计入平均用时、得分、错误和连击', () => {
+  const abandonedSample = [
+    round({ durationMs: 10_000, outcome: 'passed', score: 100, errors: 1, maxCombo: 5 }),
+    round({ durationMs: 30_000, outcome: 'failed', score: 80, errors: 2, maxCombo: 3 }),
+    round({ durationMs: 100_000, outcome: 'abandoned', score: 200, errors: 99, maxCombo: 99 }),
+  ];
+  const profile = buildPlayerProfile(abandonedSample, naming);
+  const game = profile.games[0];
+  assert.equal(game.avgMs, 20_000);
+  assert.equal(game.avgScore, 90);
+  assert.equal(game.bestScore, 100);
+  assert.equal(game.avgErrors, 1.5);
+  assert.equal(game.avgCombo, 4);
+  assert.equal(game.bestCombo, 5);
+  assert.equal(game.passRate, 1 / 3);
+});
+
 test('最常玩、强项、弱项与连续通过', () => {
   const profile = buildPlayerProfile(sample, naming);
   assert.equal(profile.favorite?.gameId, 'schulte');
