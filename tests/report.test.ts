@@ -195,3 +195,22 @@ test('群体样本不足时不会硬写对比', () => {
   const report = buildLocalReport(profile, 123, 9, thin);
   assert.equal(report.highlights.some((item) => item.includes('超过 78%')), false);
 });
+
+test('联网资料会进入提示词，并要求按编号引用', () => {
+  const profile = buildPlayerProfile(rounds, naming);
+  const messages = buildReportMessages(profile, cohort, [
+    {
+      title: 'Attention training and attention state training',
+      source: 'Trends in Cognitive Sciences',
+      year: 2009,
+      authors: 'Tang YY, Posner MI',
+      snippet: 'Attention training may improve attention-related behavior.',
+      url: 'https://doi.org/10.1016/j.tics.2009.01.009',
+    },
+  ]);
+  assert.match(messages[1].content, /权威资料/);
+  assert.match(messages[1].content, /Trends in Cognitive Sciences/);
+  assert.match(messages[1].content, /doi\.org/);
+  assert.match(messages[0].content, /不得编造论文/);
+  assert.match(messages[0].content, /\[1\]/);
+});

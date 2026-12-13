@@ -1,9 +1,33 @@
 /** 最近一次 AI 报告的缓存，回到页面时不用重复生成。 */
 
 import { readJson, writeJson } from '../storage';
+import type { ResearchReference } from '../research/types';
 import type { AnalysisReport } from './types';
 
 const REPORT_CACHE_KEY = 'qiuqi.ai.report.v1';
+
+function cachedReferences(value: unknown): ResearchReference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const references = value
+    .filter(
+      (item): item is ResearchReference =>
+        Boolean(
+          item &&
+            typeof item.title === 'string' &&
+            typeof item.source === 'string' &&
+            typeof item.url === 'string',
+        ),
+    )
+    .map((item) => ({
+      title: item.title.slice(0, 200),
+      source: item.source.slice(0, 120),
+      year: Number.isFinite(Number(item.year)) ? Number(item.year) : null,
+      authors: typeof item.authors === 'string' ? item.authors.slice(0, 200) : '',
+      snippet: typeof item.snippet === 'string' ? item.snippet.slice(0, 400) : '',
+      url: item.url,
+    }));
+  return references.length > 0 ? references : undefined;
+}
 
 export interface CachedReport {
   report: AnalysisReport;
@@ -34,6 +58,9 @@ export async function loadCachedReport(): Promise<CachedReport | null> {
       suggestions: report.suggestions.filter((item): item is string => typeof item === 'string'),
       source: report.source,
       generatedAt: Number(report.generatedAt) || Date.now(),
+      ...(cachedReferences(report.references)
+        ? { references: cachedReferences(report.references) }
+        : {}),
     },
     roundsTotal: Number(value.roundsTotal) || 0,
   };

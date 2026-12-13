@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 
 import { normalizeCohortSnapshot } from '../src/lib/cohort/snapshot.ts';
 import { buildCohortOverview } from './cohort.mjs';
+import { fetchResearch } from './research.mjs';
 import { createStore, normalizePlayerId, normalizeRounds } from './store.mjs';
 
 const root = resolve(process.cwd(), process.env.DIST_DIR ?? 'dist');
@@ -296,6 +297,33 @@ export async function startServer(options = {}) {
 
     if (pathname.startsWith('/api/players/')) {
       sendJson(response, 404, { error: { message: 'playerId 或路径无效' } });
+      return;
+    }
+
+    if (pathname === '/api/research' && request.method === 'POST') {
+      if (rateLimited(clientIp(request), 30)) {
+        sendJson(response, 429, { error: { message: '检索太频繁，请稍后再试。' } });
+        return;
+      }
+      let body;
+      try {
+        body = JSON.parse(await readBody(request, 64 * 1024));
+      } catch (error) {
+        sendJson(response, 400, {
+          error: { message: error instanceof Error ? error.message : '请求 JSON 无效' },
+        });
+        return;
+      }
+      const gameIds = Array.isArray(body.gameIds)
+        ? body.gameIds.filter((id) => typeof id === 'string').slice(0, 6)
+        : [];
+      try {
+        const result = await fetchResearch(gameIds);
+        sendJson(response, 200, result);
+      } catch (error) {
+        console.error('research failed', error);
+        sendJson(response, 500, { error: { message: '联网检索失败' } });
+      }
       return;
     }
 

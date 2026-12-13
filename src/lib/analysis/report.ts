@@ -6,6 +6,7 @@
 import type { RoundRecord } from '../rounds';
 import type { AnalysisReport, ChatMessage } from '../ai/types';
 import type { CohortSummary } from '../cohort/types';
+import type { ResearchReference } from '../research/types';
 import type { GameStats, PlayerProfile, Trend } from './metrics';
 
 export const REPORT_SYSTEM_PROMPT = [
@@ -17,6 +18,7 @@ export const REPORT_SYSTEM_PROMPT = [
   '要求：全部使用简体中文；headline 不超过 32 个字；highlights 2–3 条；cautions 1–2 条；suggestions 2–3 条；每条不超过 45 个字。',
   'highlights 尽量引用具体数字；suggestions 要具体到玩法和规格，例如「数独先玩 4×4」。',
   '如果输入里有「群体参考」，可以温和地做横向对比，但必须说明样本量；样本少于 3 人时不要下结论；不做排名，也不要用「差」「菜」这类评价。',
+  '如果输入里有「权威资料」，只能引用其中列出的资料，并用 [1]、[2] 这样的编号标注；不得编造论文、作者、年份或链接；资料和个人数据不一致时，要说明研究样本与个人情况的差异；不做医学诊断。',
   '如果数据太少，就直接说明数据不足，不要硬编结论。',
 ].join('\n');
 
@@ -57,6 +59,7 @@ function round1(value: number): number {
 export function profileToPromptData(
   profile: PlayerProfile,
   cohort?: CohortSummary | null,
+  references?: readonly ResearchReference[] | null,
 ): Record<string, unknown> {
   const games = profile.games.map((game) => {
     const entry: Record<string, unknown> = {
@@ -120,14 +123,26 @@ export function profileToPromptData(
     };
   }
 
+  if (references && references.length > 0) {
+    data.权威资料 = references.slice(0, 6).map((reference, index) => ({
+      编号: index + 1,
+      标题: reference.title,
+      来源: reference.source,
+      年份: reference.year,
+      摘要: reference.snippet,
+      链接: reference.url,
+    }));
+  }
+
   return data;
 }
 
 export function buildReportMessages(
   profile: PlayerProfile,
   cohort?: CohortSummary | null,
+  references?: readonly ResearchReference[] | null,
 ): ChatMessage[] {
-  const summary = JSON.stringify(profileToPromptData(profile, cohort), null, 0);
+  const summary = JSON.stringify(profileToPromptData(profile, cohort, references), null, 0);
   return [
     { role: 'system', content: REPORT_SYSTEM_PROMPT },
     {
@@ -139,6 +154,9 @@ export function buildReportMessages(
         cohort && cohort.players >= 3
           ? `群体参考来自 ${cohort.players} 位主动参与匿名共享的玩家，只用于温和对比，不代表全体用户。`
           : '目前没有足够的群体参考数据，请不要编造横向对比。',
+        references && references.length > 0
+          ? '「权威资料」是通过 Europe PMC / Crossref 联网检索得到的论文摘要，引用时请用 [编号] 标注，并且只引用这些资料。'
+          : '本次没有联网检索到可引用的外部资料，请不要编造文献或链接。',
         '请按约定的 JSON 结构输出分析报告。',
       ].join('\n'),
     },

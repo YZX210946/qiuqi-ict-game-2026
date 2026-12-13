@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +31,8 @@ import {
 import { deleteMySharedData, fetchCohortOverview, syncCohortNow } from '../lib/cohort/sync';
 import type { CohortOverview, CohortSummary, PlayerComparison } from '../lib/cohort/types';
 import { tapFeedback } from '../lib/haptics';
+import { fetchResearch } from '../lib/research/api';
+import type { ResearchReference } from '../lib/research/types';
 import { loadRounds } from '../lib/telemetry';
 import type { RoundRecord } from '../lib/rounds';
 import { useRouter } from '../navigation/Router';
@@ -122,6 +125,32 @@ function ReportBody({ report }: { report: AnalysisReport }) {
           ))}
         </View>
       ))}
+
+      {report.references && report.references.length > 0 ? (
+        <View style={styles.reportSection}>
+          <Text style={styles.reportSectionTitle}>参考的权威资料</Text>
+          {report.references.map((reference, index) => (
+            <Pressable
+              key={`${reference.url}-${index}`}
+              onPress={() => {
+                tapFeedback();
+                void Linking.openURL(reference.url).catch(() => undefined);
+              }}
+              accessibilityRole="link"
+              accessibilityLabel={`打开参考资料 ${index + 1}：${reference.title}`}
+              style={({ pressed }) => [styles.referenceRow, pressed && styles.pressed]}
+            >
+              <Text style={styles.referenceTitle}>
+                [{index + 1}] {reference.title}
+              </Text>
+              <Text style={styles.referenceMeta}>
+                {reference.source}
+                {reference.year ? ` · ${reference.year}` : ''}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -348,6 +377,8 @@ export function AnalysisScreen() {
   const [cohortError, setCohortError] = useState<string | null>(null);
   const [confirmShare, setConfirmShare] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [researching, setResearching] = useState(false);
+  const [researchError, setResearchError] = useState<string | null>(null);
 
   const refreshCohort = useCallback(async () => {
     setCohortBusy(true);
@@ -449,23 +480,36 @@ export function AnalysisScreen() {
   const generate = useCallback(async () => {
     if (!profile || generating) return;
     setError(null);
-
-    if (!configured || !config) {
-      const local = buildLocalReport(
-        profile,
-        Date.now(),
-        GAME_CATALOG.length,
-        cohortSummary,
-      );
-      setReport(local);
-      setCachedRounds(profile.totalPlays);
-      await saveCachedReport(local, profile.totalPlays);
-      return;
-    }
-
+    setResearchError(null);
     setGenerating(true);
+    let references: ResearchReference[] = [];
+
     try {
-      const aiReport = await generateAiReport(profile, config, cohortSummary);
+      setResearching(true);
+      const research = await fetchResearch(
+        profile.games.slice(0, 4).map((game) => game.gameId),
+      );
+      references = research.references;
+      if (research.error) setResearchError(research.error);
+      setResearching(false);
+
+      if (!configured || !config) {
+        const local = {
+          ...buildLocalReport(profile, Date.now(), GAME_CATALOG.length, cohortSummary),
+          ...(references.length > 0 ? { references } : {}),
+        };
+        setReport(local);
+        setCachedRounds(profile.totalPlays);
+        await saveCachedReport(local, profile.totalPlays);
+        return;
+      }
+
+      const aiReport = await generateAiReport(
+        profile,
+        config,
+        cohortSummary,
+        references,
+      );
       setReport(aiReport);
       setCachedRounds(profile.totalPlays);
       await saveCachedReport(aiReport, profile.totalPlays);
@@ -473,16 +517,15 @@ export function AnalysisScreen() {
       const message = cause instanceof Error ? cause.message : '生成失败，请稍后再试。';
       setError(message);
       // 失败时至少给一份本地报告，不让页面空着。
-      const local = buildLocalReport(
-        profile,
-        Date.now(),
-        GAME_CATALOG.length,
-        cohortSummary,
-      );
+      const local = {
+        ...buildLocalReport(profile, Date.now(), GAME_CATALOG.length, cohortSummary),
+        ...(references.length > 0 ? { references } : {}),
+      };
       setReport(local);
       setCachedRounds(profile.totalPlays);
       await saveCachedReport(local, profile.totalPlays);
     } finally {
+      setResearching(false);
       setGenerating(false);
     }
   }, [cohortSummary, config, configured, generating, profile]);
@@ -609,6 +652,14 @@ export function AnalysisScreen() {
             </View>
           ) : null}
 
+          {researching ? (
+            <Text style={styles.researchStatus}>
+              正在联网检索 Europe PMC / Crossref 的权威资料…
+            </Text>
+          ) : researchError ? (
+            <Text style={styles.researchWarning}>{researchError}</Text>
+          ) : null}
+
           <Pressable
             onPress={() => {
               tapFeedback();
@@ -635,8 +686,12 @@ export function AnalysisScreen() {
 
           <Text style={styles.aiFoot}>
             {report
-              ? `基于 ${profile.totalPlays} 局记录 · ${formatReportTime(report.generatedAt)}`
-              : '报告只根据本机记录生成，不会上传对局明细。'}
+              ? `基于 ${profile.totalPlays} 局记录${
+                  report.references && report.references.length > 0
+                    ? ` · 引用 ${report.references.length} 篇联网资料`
+                    : ''
+                } · ${formatReportTime(report.generatedAt)}`
+              : '报告只根据本机记录生成；生成时会联网检索权威资料。'}
           </Text>
         </View>
 
@@ -1038,11 +1093,42 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: colors.ink,
   },
+  referenceRow: {
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: radii.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.68)',
+  },
+  referenceTitle: {
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: colors.ink,
+    textDecorationLine: 'underline',
+  },
+  referenceMeta: {
+    marginTop: 3,
+    fontSize: 9.5,
+    lineHeight: 14,
+    color: colors.inkMuted,
+  },
   aiHint: {
     marginTop: 14,
     fontSize: 11,
     lineHeight: 17,
     color: colors.inkMuted,
+  },
+  researchStatus: {
+    marginTop: 12,
+    fontSize: 11,
+    lineHeight: 17,
+    color: colors.sky,
+  },
+  researchWarning: {
+    marginTop: 12,
+    fontSize: 11,
+    lineHeight: 17,
+    color: '#A25B48',
   },
   setupBox: {
     marginTop: 16,

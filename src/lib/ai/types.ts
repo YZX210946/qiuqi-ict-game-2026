@@ -1,5 +1,7 @@
 /** AI 相关的基础类型。不包含任何 React Native 依赖。 */
 
+import type { ResearchReference } from '../research/types';
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -37,4 +39,6 @@ export interface AnalysisReport {
   suggestions: string[];
   source: 'ai' | 'local';
   generatedAt: number;
+  /** 本次报告联网检索到的权威资料；模型只能引用这些条目。 */
+  references?: ResearchReference[];
 }

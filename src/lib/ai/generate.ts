@@ -4,6 +4,7 @@ import { buildReportMessages, buildRoundCommentMessages, parseReportContent } fr
 import type { PlayerProfile } from '../analysis/metrics';
 import type { CohortSummary } from '../cohort/types';
 import type { RoundCommentContext } from '../analysis/report';
+import type { ResearchReference } from '../research/types';
 import type { RoundRecord } from '../rounds';
 import { AiError, chatCompletion } from './client';
 import type { AiConfig, AnalysisReport } from './types';
@@ -12,11 +13,16 @@ export async function generateAiReport(
   profile: PlayerProfile,
   config: AiConfig,
   cohort?: CohortSummary | null,
+  references?: readonly ResearchReference[] | null,
 ): Promise<AnalysisReport> {
-  const content = await chatCompletion(config, buildReportMessages(profile, cohort), {
-    temperature: 0.65,
-    maxTokens: 800,
-  });
+  const content = await chatCompletion(
+    config,
+    buildReportMessages(profile, cohort, references),
+    {
+      temperature: 0.6,
+      maxTokens: 900,
+    },
+  );
   const parsed = parseReportContent(content);
   if (!parsed) {
     throw new AiError('AI 返回的报告格式无法解析，请重试。');
@@ -28,6 +34,9 @@ export async function generateAiReport(
     suggestions: parsed.suggestions,
     source: 'ai',
     generatedAt: Date.now(),
+    ...(references && references.length > 0
+      ? { references: references.slice(0, 6) }
+      : {}),
   };
 }
 
