@@ -130,15 +130,53 @@ async function main() {
   await sleep(300);
 
   const now = Date.now();
-  const rounds = [0, 1, 2, 3, 4].map((index) => ({
-    gameId: 'schulte',
-    at: now - (index + 1) * 60_000,
-    durationMs: 30_000 + index * 4_000,
-    outcome: index === 4 ? 'failed' : 'passed',
-    score: 30_000 + index * 4_000,
-    errors: index,
-    spec: '25 数字 · 方格',
-  }));
+  const rounds = [
+    {
+      gameId: 'schulte',
+      at: now - 60_000,
+      durationMs: 30_000,
+      outcome: 'passed',
+      score: 30_000,
+      errors: 0,
+      spec: '25 数字 · 方格',
+    },
+    {
+      gameId: 'schulte',
+      at: now - 120_000,
+      durationMs: 34_000,
+      outcome: 'passed',
+      score: 34_000,
+      errors: 1,
+      spec: '25 数字 · 方格',
+    },
+    {
+      gameId: 'sudoku',
+      at: now - 180_000,
+      durationMs: 90_000,
+      outcome: 'passed',
+      score: 90_000,
+      errors: 0,
+      spec: '4×4',
+    },
+    {
+      gameId: 'attention-ball',
+      at: now - 240_000,
+      durationMs: 25_000,
+      outcome: 'passed',
+      score: 14,
+      errors: 0,
+      spec: '14 颗球',
+    },
+    {
+      gameId: 'value-path',
+      at: now - 300_000,
+      durationMs: 70_000,
+      outcome: 'passed',
+      score: 128,
+      errors: 0,
+      spec: '4×4',
+    },
+  ];
 
   loaded = false;
   const reloadPromise = waitForLoad();
@@ -174,7 +212,7 @@ async function main() {
 
   await scrollToText('AI 分析报告');
   console.log('generate AI:', await clickByText('生成 AI 报告', 500));
-  await sleep(3200);
+  await sleep(8000);
   await scrollToText('AI 分析报告');
   await shot('50-backend-ai-report');
   text = await evaluate('document.body.innerText');
